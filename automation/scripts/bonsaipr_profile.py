@@ -374,7 +374,7 @@ def resolve(name, profiles_dir=None, _seen=None):
             f"unknown fields are ignored"
         )
 
-    parent_ref = data.get("inherits")
+    parent_ref = stated_parent = data.get("inherits")
     if parent_ref:
         # "owner/profile" is a federated reference (RFC-001 phase 2). Until peers
         # are fetchable, only the local part can be resolved - say so rather than
@@ -391,6 +391,11 @@ def resolve(name, profiles_dir=None, _seen=None):
         )
         warnings = parent_warnings + warnings
         data = _merge_parent(parent_data, data)
+        # Keep the lineage on the resolved profile: validate() reads it (an
+        # exclude block means something only on top of a parent), and so does
+        # Profile.summary(). _merge_parent drops it so a parent's own parent
+        # does not leak through.
+        data["inherits"] = stated_parent
 
     return data, warnings
 

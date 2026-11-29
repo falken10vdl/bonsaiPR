@@ -117,6 +117,28 @@ def feed_url():
     return f"https://raw.githubusercontent.com/{GITHUB_OWNER}/{GITHUB_REPO}/{branch}/{path}"
 
 
+def profile_release_notes():
+    """The curator's own text for every release: profiles/<profile>.release-notes.md.
+
+    Backstory, how to contribute, how to fork - things that belong to one
+    curation, not to the pipeline every instance shares. Optional: without the
+    file, or without a profile, the release body is unchanged.
+    """
+    profile = os.getenv("BONSAIPR_PROFILE", "").strip()
+    if not profile:
+        return ""
+    repo_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+    path = os.path.join(repo_dir, "profiles", f"{profile}.release-notes.md")
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return f.read().strip()
+    except FileNotFoundError:
+        return ""
+    except OSError as e:
+        print(f"⚠️ Could not read {path}: {e}")
+        return ""
+
+
 def install_section():
     """How to subscribe in Blender, so updates arrive without downloading zips."""
     return f"""## 🧩 Install in Blender
@@ -1291,10 +1313,21 @@ def generate_release_body(
             print(f"⚠️ Could not compute PR state delta: {e}")
             print(traceback.format_exc())
 
+        # The curator's notes go after the per-build sections (people coming
+        # back for an update want downloads and changes first), with a pointer
+        # up here for anyone arriving for the first time.
+        curator_notes = profile_release_notes()
+        notes_pointer = (
+            "_New here? The background, how to contribute, and how to make your own "
+            "build are at the end of these notes._\n\n"
+            if curator_notes
+            else ""
+        )
+
         # Generate markdown description
         release_body = f"""This is an automated build of BonsaiPR with the latest pull requests merged from the IfcOpenShell repository.
 
-{merge_order_banner}{install_section()}{downloads_section}
+{notes_pointer}{merge_order_banner}{install_section()}{downloads_section}
 ## 📊 Build Statistics
 - **Total PRs Processed**: {total_prs}
 - **Successfully Merged**: {successfully_merged}
@@ -1471,6 +1504,9 @@ def generate_release_body(
                 release_body += f"- [@{login}](https://github.com/{login})\n"
         else:
             release_body += "_None._\n"
+
+        if curator_notes:
+            release_body += f"\n---\n\n{curator_notes}\n"
 
         release_body += "\n"
         return release_body

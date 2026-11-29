@@ -72,6 +72,13 @@ It edits only that profile's own file, not a parent it extends, and leaves the
 description to you. Set `GITHUB_TOKEN` for large profiles: it asks GitHub for
 every open PR, which is several calls unauthenticated.
 
+To put your own text in every release, such as what the build is for, where to
+report problems, or how to fork it, write it as Markdown in
+`profiles/<name>.release-notes.md`. Stage 2 adds it to the end of each release's
+notes, after the per-build sections, with a one-line pointer at the top. It's
+optional; without the file the notes are unchanged.
+`profiles/openingdesign.release-notes.md` is an example.
+
 ---
 
 ## 3. Repository configuration
