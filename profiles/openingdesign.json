@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "name": "openingdesign",
-  "description": "Distilled from branch Ryan_build-0.8.6-alpha2607071335 and retargeted to v0.9.0: its open PRs - those merged on the branch and those cherry-picked onto it in whole or in substance - in the branch's history order, except #8228 moved ahead of #7813 and #8598 (added by hand) last. #8676, #9840 and #8585 added 2026-10-07, distilled from Frankenstein_build-0.9.0-alpha2610051742 (picked in full, #8585 with one commit adapted); #9851 added by hand 2026-10-07; the stacked structural series #9868-#10064, #9867 (since merged upstream) added 2026-10-11, distilled from Frankenstein_build-0.9.0-alpha2610072353 (code picked in full; tests and docs not); #9555 pinned to its newer head, whose two latest commits were picked there. PRs since merged upstream (latest #9478) and 23 closed ones are left out (latest #8258, closed 2026-10-10), as is #8971 (overlaps #8200 throughout one function; left out by choice). On 2026-10-11, after upstream's edit_pset/add_representation settings and get_placement refactors, #7833, #8669 and #9517 were rebased and #8298, #8345, #8251, #8598, #8336 and #7003 had v0.9.0 merged in; #7669 was rebased onto v0.9.0 with its author's agreement. Later that day v0.9.0 was also merged into #9868-#9905, #7648/#9523, #8548, #7798/#7965/#8083 and #8304 so their calls to util.placement functions upstream removed use get_placement. On 2026-11-08 a distill of Frankenstein_build-0.9.0-alpha2610112324 added 45 PRs (the structural series to #10064, the group UI stack #9980-#9989, #10174/#10175 and others); #8344, #8676 and #9867 merged upstream and #9228 was closed as superseded, so they are out; 22 PRs were updated for v0.9.0 6a5283ac79 (#7798 chain renumbered after #9963, #7781 follows #9984's container tools, others moved clear of each other). On 2026-11-10 a distill of Frankenstein_build-0.9.0-alpha2611091534 added #10181 and #10184 and moved #9555 to its newest head; #10098 merged upstream. On 2026-11-25 a distill of Frankenstein_build-0.9.0-alpha2611101901 added #10198, #10204, #10202, #10227, #10228, #10349, #10350, #10348 and #10347 (#10347 now stacked on #8200), and moved #9589 and every other pin to its PR's newest head; 36 closed or merged PRs left, among them the structural series #9868-#10064 (closed upstream, so its statics calculator and reports leave the build), #10118, #10174, #10175 and #10181. For v0.9.0 112de6e941, #9047, #9021, #10045, #9517, #10039 and #8658 had v0.9.0 merged in. On 2026-11-27 a distill of Frankenstein_build-0.9.0-alpha2611252105 added #10368 (stacked on #10348), with its additions moved clear of #8548; #8429 and #9327 were closed, so they are out. On 2026-11-29 a distill of Frankenstein_build-0.9.0-alpha2611280229 added #10391, #10399 and #10400 (stacked on #10348) and moved #10347, #10348 and #10368 to their newest heads; #10391 had its debug info moved clear of #9840, and #10399 and #10400 import names from math rather than math itself, clear of #7003. Pins are the heads last validated at v0.9.0 ced7b3575c (200 PRs, 191 pins), 2026-11-29.",
+  "description": "Distilled from branch Ryan_build-0.8.6-alpha2607071335 and retargeted to v0.9.0: its open PRs - those merged on the branch and those cherry-picked onto it in whole or in substance - in the branch's history order, except #8228 moved ahead of #7813 and #8598 (added by hand) last. #8676, #9840 and #8585 added 2026-10-07, distilled from Frankenstein_build-0.9.0-alpha2610051742 (picked in full, #8585 with one commit adapted); #9851 added by hand 2026-10-07; the stacked structural series #9868-#10064, #9867 (since merged upstream) added 2026-10-11, distilled from Frankenstein_build-0.9.0-alpha2610072353 (code picked in full; tests and docs not); #9555 pinned to its newer head, whose two latest commits were picked there. PRs since merged upstream (latest #9478) and 23 closed ones are left out (latest #8258, closed 2026-10-10), as is #8971 (overlaps #8200 throughout one function; left out by choice). On 2026-10-11, after upstream's edit_pset/add_representation settings and get_placement refactors, #7833, #8669 and #9517 were rebased and #8298, #8345, #8251, #8598, #8336 and #7003 had v0.9.0 merged in; #7669 was rebased onto v0.9.0 with its author's agreement. Later that day v0.9.0 was also merged into #9868-#9905, #7648/#9523, #8548, #7798/#7965/#8083 and #8304 so their calls to util.placement functions upstream removed use get_placement. On 2026-11-08 a distill of Frankenstein_build-0.9.0-alpha2610112324 added 45 PRs (the structural series to #10064, the group UI stack #9980-#9989, #10174/#10175 and others); #8344, #8676 and #9867 merged upstream and #9228 was closed as superseded, so they are out; 22 PRs were updated for v0.9.0 6a5283ac79 (#7798 chain renumbered after #9963, #7781 follows #9984's container tools, others moved clear of each other). On 2026-11-10 a distill of Frankenstein_build-0.9.0-alpha2611091534 added #10181 and #10184 and moved #9555 to its newest head; #10098 merged upstream. On 2026-11-25 a distill of Frankenstein_build-0.9.0-alpha2611101901 added #10198, #10204, #10202, #10227, #10228, #10349, #10350, #10348 and #10347 (#10347 now stacked on #8200), and moved #9589 and every other pin to its PR's newest head; 36 closed or merged PRs left, among them the structural series #9868-#10064 (closed upstream, so its statics calculator and reports leave the build), #10118, #10174, #10175 and #10181. For v0.9.0 112de6e941, #9047, #9021, #10045, #9517, #10039 and #8658 had v0.9.0 merged in. On 2026-11-27 a distill of Frankenstein_build-0.9.0-alpha2611252105 added #10368 (stacked on #10348), with its additions moved clear of #8548; #8429 and #9327 were closed, so they are out. On 2026-11-29 a distill of Frankenstein_build-0.9.0-alpha2611280229 added #10391, #10399 and #10400 (stacked on #10348) and moved #10347, #10348 and #10368 to their newest heads; #10391 had its debug info moved clear of #9840, and #10399 and #10400 import names from math rather than math itself, clear of #7003. Later that day #10403 (restart hint when a dependency is missing on load) was added, and #10391 reports where Bonsai would load from when it never imported. Pins are the heads last validated at v0.9.0 cb1ffb301d (201 PRs, 192 pins), 2026-11-29.",
   "maintainer": "OpeningDesign",
   "base": {
     "repo": "IfcOpenShell/IfcOpenShell",
@@ -209,7 +209,8 @@
       10368,
       10391,
       10399,
-      10400
+      10400,
+      10403
     ],
     "authors": []
   },
@@ -419,7 +420,8 @@
     10368,
     10391,
     10399,
-    10400
+    10400,
+    10403
   ],
   "pin": {
     "5452": "99958f7c73927fb22e343ab724b21e4199dc2755",
@@ -610,8 +612,9 @@
     "10349": "4e8661bbe66770d422868672714a7ee585981880",
     "10350": "84abab27565e41aa880e4475cdc93541bea3aeca",
     "10368": "56a728a9c846d7b4c3f11dfeceaff4ee69632ad1",
-    "10391": "1b1a9eaebc036ff7c58be6aeb21cac805236c78d",
+    "10391": "a7739b9b6abccbc768db16960dd79060c17c53ec",
     "10399": "41f72f6acaaa0e5789cbaf03a72dc7b6473455db",
-    "10400": "f6ed2f59de12aa34046c79219c6417e7253520b8"
+    "10400": "f6ed2f59de12aa34046c79219c6417e7253520b8",
+    "10403": "cdeccd3ea0b5fa8539d080dda4b60fd5a925c3f9"
   }
 }
