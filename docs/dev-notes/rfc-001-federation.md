@@ -1,7 +1,7 @@
 # RFC-001 — federated curated builds
 
 **Branch:** `feat/rfc-001-federation` · **PR:** falken10vdl/bonsaiPR#11 (draft)
-**Status as of:** 2026-10-04
+**Status as of:** 2026-12-02
 
 The **engineering log for this subsystem** — permanent, and rewritten as things
 change, rather than a branch note deleted when its PR merges. Federation will
@@ -29,6 +29,7 @@ bit us, and what is still open.
 | 2 | `peers.json`, `publisher` block, HTTP peer fetch | done |
 | 3 | per-profile `index.json` feeds | done |
 | — | pin fallback: build a validated commit when a PR's head breaks | done |
+| — | pins from elsewhere (`"from"`): carry a fix to a PR you can't push to | done, untested in CI |
 | — | manifest consolidated onto stage 0 | done |
 | — | `docs/TUTORIAL.md` — curator + subscriber walkthrough | done |
 | 4 / 5 | maintainer digest / attestations | **need buy-in — nothing to build until someone asks** |
@@ -64,6 +65,20 @@ both statements, not routine.
 ---
 
 ## Things that cost real time
+
+- **GitHub will not serve a commit by sha through another repo of the fork
+  network.** Measured 2026-12-02: `git fetch <BIMvoice or upstream> <sha of a
+  commit on theoryshaw's fork>` fails with `not our ref`. Shared object storage
+  is not shared fetchability, so a pin outside the PR's own branch must name its
+  source (`from`) and be fetched by ref.
+- **Upstream's switch to `uv.lock` broke every target with no PR involved.**
+  daf729a935 made `make dist` call `uv`; the runner had none, so all six targets
+  failed with Error 127 and stage 1 refused to publish. The workflow now installs
+  uv. A base advance can change the build's *toolchain*, not just its merges.
+- **Installing an update in a running Blender fails once with
+  `No module named 'ifcopenshell'`.** Blender re-enables the extension about 40 s
+  before it reinstalls the wheels. Not a packaging fault; a restart fixes it, and
+  upstream's #10403 now says so in the error panel.
 
 - **A commit's sha does not survive being moved; its patch-id does.** This is one
   bug that surfaced twice in an hour, in two different files, and both times the
@@ -338,10 +353,14 @@ different merge order. Neither would have been caught by exit codes.
   when that file is absent. It cost three published untruths before being fixed —
   missing `base_commit`, and pinned builds recorded at the PR's tip — each
   invisible until a build shipped something false.
-- **No way to carry a rebased copy of someone else's PR.** An abandoned PR can
-  only be excluded or pinned around. `pin` already maps a PR to a head sha and
-  would only need to accept a ref in your own fork. Deliberately unbuilt until a
-  PR that actually matters is abandoned.
+- ~~**No way to carry a rebased copy of someone else's PR.**~~ **Built
+  2026-12-02**, when #8293 broke on v0.9.0 and its branch turned out to be on an
+  organisation fork (BIMvoice), which never accepts maintainer pushes: a 403, not
+  a missing permission on our side. A pin can now be `{"sha", "from"}`, and the
+  build falls back to it only when the head fails. First tried as a PR on the PR
+  (BIMvoice/IfcOpenShell#6): a v0.9.0 merge offered against the author's old
+  branch listed 647 commits, so the fix is now one rebased commit on our fork
+  with the author kept, offered by compare link. Operator docs: README §6.2.
 - **Cross-publisher comparison must group by `base_commit`.** Manifests now
   record it. An aggregate that ignores it can report a 17-PR swing that is
   entirely base drift (RFC §8.1).

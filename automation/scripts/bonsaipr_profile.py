@@ -148,13 +148,57 @@ def _normalize_prefer(raw):
 
 
 def _normalize_pins(raw):
+    """PR -> pinned sha. An entry is a sha, or {"sha": ..., "from": ...}."""
     pins = {}
-    for key, sha in (raw or {}).items():
+    for key, value in (raw or {}).items():
+        sha = value.get("sha") if isinstance(value, dict) else value
+        if not sha:
+            continue
         try:
             pins[int(str(key).lstrip("#"))] = str(sha).strip()
         except (TypeError, ValueError):
             continue
     return pins
+
+
+# "owner/repo#N" (a pull request there) or "owner/repo:ref" (a branch or tag).
+_PIN_SOURCE = re.compile(r"^([\w.-]+/[\w.-]+)(?:#(\d+)|:(\S+))$")
+
+
+def _normalize_pin_sources(raw):
+    """PR -> where its pinned commit lives, for pins that are not in the PR's own repo.
+
+    A pin is normally a commit of the PR itself, fetched from the PR's fork. A
+    curator who cannot push to that fork - an organisation fork never accepts
+    maintainer edits - can still carry a fix: push it elsewhere, often as a PR
+    on the PR, and name it with "from". GitHub will not serve a commit by sha
+    through another repo of the fork network, so the source has to be fetched
+    by name.
+    """
+    sources = {}
+    for key, value in (raw or {}).items():
+        if not isinstance(value, dict) or not value.get("from"):
+            continue
+        try:
+            sources[int(str(key).lstrip("#"))] = str(value["from"]).strip()
+        except (TypeError, ValueError):
+            continue
+    return sources
+
+
+def parse_pin_source(source):
+    """(clone url, ref to fetch, web url) for a pin's "from", or None if malformed."""
+    m = _PIN_SOURCE.match(source or "")
+    if not m:
+        return None
+    repo, pr_number, ref = m.groups()
+    if pr_number:
+        return (
+            f"https://github.com/{repo}.git",
+            f"refs/pull/{pr_number}/head",
+            f"https://github.com/{repo}/pull/{pr_number}",
+        )
+    return (f"https://github.com/{repo}.git", ref, f"https://github.com/{repo}/tree/{ref}")
 
 
 # --------------------------------------------------------------------------- #
@@ -204,6 +248,7 @@ class Profile:
 
         self.prefer = _normalize_prefer(self.data.get("prefer"))
         self.pins = _normalize_pins(self.data.get("pin"))
+        self.pin_sources = _normalize_pin_sources(self.data.get("pin"))
         self.orders = self.data.get("orders") or []
 
     # -- compat surface: exactly what 00_clone_merge already consumes -------- #
@@ -296,6 +341,8 @@ class Profile:
             bits.append(f"exclude={len(self.exclusions)} ({reasoned} with reasons)")
         if self.pins:
             bits.append(f"pinned={len(self.pins)}")
+        if self.pin_sources:
+            bits.append(f"pinned-elsewhere={len(self.pin_sources)}")
         if self.prefer:
             bits.append(f"prefer={len(self.prefer)}")
         if self.exclude_cpp:
@@ -441,6 +488,17 @@ def validate(data, source="(profile)"):
             warnings.append(
                 f"{source}: exclude.prs[{num}] has a reason but no 'since' sha, so "
                 f"the objection can never go stale. See RFC-001 s4.2."
+            )
+
+    for key, value in sorted((data.get("pin") or {}).items()):
+        if not isinstance(value, dict):
+            continue
+        if not value.get("sha"):
+            warnings.append(f"{source}: pin[{key}] has no 'sha', so it is ignored")
+        if value.get("from") and not parse_pin_source(value["from"]):
+            warnings.append(
+                f"{source}: pin[{key}].from = {value['from']!r} is neither "
+                f"'owner/repo#N' nor 'owner/repo:ref'; the pin cannot be fetched"
             )
 
     if mode == MODE_ALLOWLIST and not (select.get("prs") or select.get("authors")):
@@ -676,6 +734,8 @@ def main(argv=None):
         print(f"  skip_cpp        {profile.skip_cpp}")
         if profile.pins:
             print(f"  pins            {profile.pins}")
+        if profile.pin_sources:
+            print(f"  pinned from     {profile.pin_sources}")
         if profile.prefer:
             print(f"  prefer          {profile.prefer}")
         arch = profile.architectural_objections()

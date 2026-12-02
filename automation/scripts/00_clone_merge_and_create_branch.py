@@ -456,6 +456,11 @@ PR_RIVALS = {}
 # that quietly ships an older commit than the PR points at is the kind of thing
 # nobody can detect from the outside.
 PR_PINNED = {}
+# PR number -> where that pinned sha was fetched from ("owner/repo#N" or
+# "owner/repo:ref"), for pins that are not commits of the PR's own branch - a
+# curator's fix offered to the author as a PR on the PR. Kept beside PR_PINNED
+# so the record says the build used someone else's version, not the author's.
+PR_PIN_SOURCE = {}
 # PR number -> {state, closed_at, title, author} for PRs the curation selects that
 # are no longer open. Was a single log line, so each one was found by noticing a
 # total one lower than the profile's; merged upstream and closed unmerged mean
@@ -703,6 +708,8 @@ def write_pinned(reports_dir, order_suffix, pinned):
         "generated_at": datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ"),
         "order": order_suffix,
         "pinned": {str(k): v for k, v in sorted(pinned.items())},
+        # Pins fetched from outside the PR's own branch, by where they came from.
+        "via": {str(k): v for k, v in sorted(PR_PIN_SOURCE.items()) if k in pinned},
     }
     try:
         os.makedirs(os.path.abspath(reports_dir), exist_ok=True)
@@ -777,6 +784,9 @@ def _state_pr(pr, merged_sha=None):
     if merged_sha and tip and not merged_sha.startswith(tip[:7]):
         rec["pinned"] = True
         rec["tip"] = tip[:7]
+        # Built from a version outside the author's branch: say whose.
+        if pr["number"] in PR_PIN_SOURCE:
+            rec["via"] = PR_PIN_SOURCE[pr["number"]]
     return rec
 
 
@@ -877,6 +887,7 @@ def apply_prs_to_branch(branch_name, prs):
     pinned_fallbacks = {}
     PR_RIVALS.clear()
     PR_PINNED.clear()
+    PR_PIN_SOURCE.clear()
     _pr_tip_shas.clear()
 
     try:
@@ -1032,32 +1043,73 @@ def apply_prs_to_branch(branch_name, prs):
                     # §4), so authors' newer work is always tried first and only
                     # a genuinely broken head costs the PR its place.
                     pinned = CURATION.pins[pr_number]
+                    pin_source = CURATION.pin_sources.get(pr_number)
                     subprocess.run(["git", "merge", "--abort"], capture_output=True)
-                    fetch_pin = subprocess.run(
-                        ["git", "fetch", remote_name, pinned],
-                        capture_output=True, text=True,
-                    )
+                    if pin_source:
+                        # The pin is not a commit of the PR's branch: fetch the
+                        # source it names, then merge the pinned sha from it (not
+                        # its tip, which may have moved since the curator checked).
+                        parsed = bonsaipr_profile.parse_pin_source(pin_source)
+                        if parsed:
+                            fetch_pin = subprocess.run(
+                                ["git", "fetch", parsed[0], parsed[1]],
+                                capture_output=True, text=True,
+                            )
+                        else:  # validate() already warned about the format
+                            fetch_pin = subprocess.CompletedProcess([], 1)
+                        has_pin = subprocess.run(
+                            ["git", "cat-file", "-e", f"{pinned}^{{commit}}"], capture_output=True
+                        ).returncode == 0
+                        if fetch_pin.returncode == 0 and not has_pin:
+                            # The source no longer carries the pinned commit.
+                            fetch_pin = subprocess.CompletedProcess(fetch_pin.args, 1)
+                        merge_target = pinned
+                    else:
+                        fetch_pin = subprocess.run(
+                            ["git", "fetch", remote_name, pinned],
+                            capture_output=True, text=True,
+                        )
+                        merge_target = "FETCH_HEAD"
                     if fetch_pin.returncode == 0:
                         retry = subprocess.run(
-                            ["git", "merge", "--no-ff", "--no-edit", "FETCH_HEAD"],
+                            ["git", "merge", "--no-ff", "--no-edit", merge_target],
                             capture_output=True, text=True,
                         )
                         if retry.returncode == 0:
+                            via = f" from {pin_source}" if pin_source else ""
                             print(
                                 f"📌 PR #{pr_number}: head {pr_head_sha[:7] if pr_head_sha else '?'} "
-                                f"does not merge; used curator-validated {pinned[:7]}"
+                                f"does not merge; used curator-validated {pinned[:7]}{via}"
                             )
                             pinned_fallbacks[pr_number] = pinned
                             PR_PINNED[pr_number] = pinned
+                            if pin_source:
+                                PR_PIN_SOURCE[pr_number] = pin_source
                             merge_result = retry
                         else:
                             subprocess.run(
                                 ["git", "merge", "--abort"], capture_output=True
                             )
                     else:
+                        where = f" from {pin_source}" if pin_source else ""
                         print(
-                            f"   ⚠️  PR #{pr_number}: pinned commit {pinned[:7]} "
+                            f"   ⚠️  PR #{pr_number}: pinned commit {pinned[:7]}{where} "
                             f"could not be fetched (force-pushed away?)"
+                        )
+
+                if merge_result.returncode == 0 and pr_number not in PR_PINNED:
+                    # The head merged. A pin fetched from elsewhere that the head
+                    # now contains has done its job - the author took the fix -
+                    # and can go back to a plain pin.
+                    source = CURATION.pin_sources.get(pr_number)
+                    pinned = CURATION.pins.get(pr_number)
+                    if source and pinned and subprocess.run(
+                        ["git", "merge-base", "--is-ancestor", pinned, "HEAD^2"],
+                        capture_output=True,
+                    ).returncode == 0:
+                        print(
+                            f"📎 PR #{pr_number}: its head now contains the pin from "
+                            f"{source}; the pin's 'from' is no longer needed"
                         )
 
                 if merge_result.returncode == 0:
@@ -1110,7 +1162,8 @@ def apply_prs_to_branch(branch_name, prs):
                 f"whose current head no longer merges:"
             )
             for n, sha in sorted(pinned_fallbacks.items()):
-                print(f"     #{n} -> {sha[:7]}")
+                via = f" (from {PR_PIN_SOURCE[n]})" if n in PR_PIN_SOURCE else ""
+                print(f"     #{n} -> {sha[:7]}{via}")
         print(f"✅ Successfully applied: {len(applied)} PRs")
         print(f"❌ Failed to apply: {len(failed)} PRs")
         print(f"⚠️  Skipped (draft/repo issues): {len(skipped)} PRs")
@@ -1995,10 +2048,16 @@ def generate_report(
                 pinned_sha = PR_PINNED.get(pr['number'])
                 last_sha = pinned_sha or pr.get('head', {}).get('sha', '')
                 if last_sha:
-                    last_commit_url = f"https://github.com/{upstream_repo}/commit/{last_sha}"
+                    source = PR_PIN_SOURCE.get(pr['number']) if pinned_sha else None
+                    parsed = bonsaipr_profile.parse_pin_source(source) if source else None
+                    # A pin from elsewhere is not in the upstream repo; link it where it lives.
+                    commit_repo = source.split("#")[0].split(":")[0] if parsed else upstream_repo
+                    last_commit_url = f"https://github.com/{commit_repo}/commit/{last_sha}"
                     last_commit = f"[{last_sha[:7]}]({last_commit_url})"
                     if pinned_sha:
                         last_commit += " 📌"
+                    if parsed:
+                        last_commit += f" via [{_cell(source)}]({parsed[2]})"
                 else:
                     last_commit = ""
                 # How far the built commit trails the PR's head, linked to that

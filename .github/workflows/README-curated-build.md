@@ -328,22 +328,44 @@ or, if you are not re-distilling, set `"pin": {}` by hand and let every PR build
 at its current head. Re-pinning then happens naturally the next time you
 hand-validate a branch.
 
-### 6.2 A gap worth knowing about
+### 6.2 Carrying a fix to someone else's PR
 
-There is currently **no way to carry a rebased copy of someone else's PR**. If an
-author never rebases, the only options are to exclude the PR or stay pinned —
-you cannot say "use my fixed version of their branch."
+Sometimes a PR you need stops merging, and you can't push a fix to its branch.
+An author may be away, or the branch may be on an **organisation fork**, which
+GitHub never opens to maintainer edits. You can still carry the fix:
 
-That is precisely what Debian does with `debian/patches`, and the format is one
-small step away: `pin` already maps a PR to a head SHA, so allowing it to name a
-ref in *your* fork would express it:
+1. **Rebase it as one commit on the new base**, on a branch on your own fork.
+   Keep the original author (`git commit --author=...`), and say in the message
+   what changed.
+2. **Pin the PR to that commit, and say where it lives:**
 
-```json
-"pin": { "5452": { "repo": "OpeningDesign/IfcOpenShell", "ref": "rebased/pr-5452" } }
-```
+   ```json
+   "pin": { "8293": { "sha": "c7028ea973…", "from": "theoryshaw/IfcOpenShell:pr-8293-on-v0.9.0" } }
+   ```
 
-Not built. Worth building the first time a PR you genuinely need is abandoned by
-its author — not before.
+   `from` is `owner/repo:branch`, or `owner/repo#N` for a pull request there.
+   It's needed because GitHub won't serve a commit by its SHA through another
+   repository in the fork network; the build has to fetch the named source.
+3. **Tell the author on their PR**, with a compare link such as
+   `https://github.com/IfcOpenShell/IfcOpenShell/compare/v0.9.0...theoryshaw:pr-8293-on-v0.9.0`.
+   It shows exactly their change, which they can review and force-push to their
+   branch.
+
+Rebase rather than merge the new base in. A merge commit works for the build,
+but offered as a pull request against the author's branch it carries every
+upstream commit their branch lacks; one such PR listed 647. Keep a *PR on the
+PR* for a fix that is a few commits on top of the author's branch, where it reads
+cleanly.
+
+Stage 0 still tries the PR's own head first. Only when that fails does it fetch
+the source and merge the pinned commit. The report marks the row 📌 and links
+the source, and the manifest records `"via"`, so nobody mistakes your version
+for the author's.
+
+Switching back needs nothing: once the author updates their branch so it merges,
+the build uses their head again, and the next time you refresh pins to newest
+heads the pin becomes a plain commit. If their head contains your exact pinned
+commit, stage 0 also prints that the `from` is no longer needed.
 
 ---
 

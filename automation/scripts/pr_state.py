@@ -107,6 +107,10 @@ def _pr_record(pr, status):
         rec["pinned"] = True
         if pr.get("tip"):
             rec["tip"] = pr["tip"]
+        if pr.get("via"):
+            # Not a commit of the author's branch: a version offered from
+            # elsewhere, usually a PR on the PR. Who wrote what was built.
+            rec["via"] = pr["via"]
     return num, rec
 
 
