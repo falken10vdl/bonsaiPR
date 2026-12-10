@@ -53,7 +53,9 @@ the provenance file before trusting the profile — it records how every commit
 was attributed and with what confidence.
 
 Otherwise, copy `profiles/example-curated.json`, rename it, and replace the
-contents. Validate with:
+contents. A PR listed in an allowlist is built even while it's a draft: listing
+it is choosing it. Add `"exclude": {"drafts": true}` to skip drafts anyway.
+Validate with:
 
 ```bash
 python bonsaipr_profile.py check <name>
@@ -366,6 +368,41 @@ Switching back needs nothing: once the author updates their branch so it merges,
 the build uses their head again, and the next time you refresh pins to newest
 heads the pin becomes a plain commit. If their head contains your exact pinned
 commit, stage 0 also prints that the `from` is no longer needed.
+
+### 6.3 Replaying locally, and keeping your own PRs clear of each other
+
+`automation/scripts/replay.py` builds the profile the way stage 0 does, without
+a run: every PR in order at its head, falling back to its pin. It adds only
+loose git objects to the clone you point it at, so a scratch clone
+(`git clone --bare --shared <your clone> scratch.git`) is the safest place.
+
+```bash
+cd automation/scripts
+python replay.py replay   --repo ../scratch.git --profile openingdesign --checks
+python replay.py culprit  --repo ../scratch.git --profile openingdesign        # why each dropped PR drops
+python replay.py check-pr 10501 --head my-branch --repo ../scratch.git --profile openingdesign
+```
+
+`--checks` runs the build's own checks on the result: calls to functions the
+base removed, and bim modules reaching `bonsai.bim.*` while loading. `check-pr`
+is for before you push to a PR: it builds the profile with that PR at the new
+head, never falling back to its pin, and lists any other PR that lands or drops
+because of it. It exits non-zero when something breaks.
+
+Most collisions between PRs are two additions at the same spot, not real
+disagreements. A few habits in PRs you write avoid most of them:
+
+- **Import names, not modules, for the standard library**: `from math import tau`
+  sits apart from the `import x` lines other PRs add, where `import math` would
+  collide with someone's `import json`.
+- **Keep registration lists alphabetical.** An operator added next to a related
+  one lands where another PR adds its own.
+- **Don't append at the end** of a test file, a class or a panel. Put new tests
+  beside the code they test, and new preference rows where they belong in the
+  panel.
+- **Don't extend a line another PR is likely to touch**, such as a step list in a
+  long function. Where two PRs must add steps at the same point, one of them has
+  to stack on the other.
 
 ---
 

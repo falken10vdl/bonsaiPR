@@ -243,7 +243,10 @@ class Profile:
 
         self.exclusions = normalize_exclusions(exclude.get("prs"))
         self.exclude_authors = [a for a in (exclude.get("authors") or []) if a]
-        self.exclude_drafts = bool(exclude.get("drafts", True))
+        # A draft is skipped by default only where the profile takes PRs wholesale.
+        # An allowlist names each PR, and a distilled one names the PRs found on a
+        # curator's branch, drafts included: listing it is choosing it.
+        self.exclude_drafts = bool(exclude.get("drafts", self.mode != MODE_ALLOWLIST))
         self.exclude_cpp = bool(exclude.get("cpp", False))
 
         self.prefer = _normalize_prefer(self.data.get("prefer"))

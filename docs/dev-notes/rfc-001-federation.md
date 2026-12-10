@@ -1,7 +1,7 @@
 # RFC-001 — federated curated builds
 
 **Branch:** `feat/rfc-001-federation` · **PR:** falken10vdl/bonsaiPR#11 (draft)
-**Status as of:** 2026-12-02
+**Status as of:** 2026-12-10
 
 The **engineering log for this subsystem** — permanent, and rewritten as things
 change, rather than a branch note deleted when its PR merges. Federation will
@@ -29,7 +29,8 @@ bit us, and what is still open.
 | 2 | `peers.json`, `publisher` block, HTTP peer fetch | done |
 | 3 | per-profile `index.json` feeds | done |
 | — | pin fallback: build a validated commit when a PR's head breaks | done |
-| — | pins from elsewhere (`"from"`): carry a fix to a PR you can't push to | done, untested in CI |
+| — | pins from elsewhere (`"from"`): carry a fix to a PR you can't push to | done |
+| — | `replay.py` (replay / culprit / check-pr) + `build_checks.py` shared by stages 0 and 1 | done |
 | — | manifest consolidated onto stage 0 | done |
 | — | `docs/TUTORIAL.md` — curator + subscriber walkthrough | done |
 | 4 / 5 | maintainer digest / attestations | **need buy-in — nothing to build until someone asks** |
@@ -65,6 +66,22 @@ both statements, not routine.
 ---
 
 ## Things that cost real time
+
+- **Tooling kept in a temp folder is tooling you will rewrite.** The replay,
+  culprit and check scripts lived in a session scratchpad, and a temp cleanup
+  removed them along with the scratch clone's `HEAD` and `config` (2026-12-09).
+  They are `replay.py` and `build_checks.py` now. A replay adds only loose
+  objects, but point it at a scratch clone anyway.
+- **A check that reads the whole tree also reads upstream.** v0.9.0's new
+  `ifc2ca` called a function its own `util` had removed, and the removed-API
+  check blamed the first PR carrying the commit (#10479). It now skips lines the
+  base itself carries.
+- **The distill cannot see glue.** Three loose commits on the 2026-12-10 branch
+  were integration fixes between PRs (mirror sync between #7003 and #10348, the
+  library row file between #10478 and #10479) or a squash of an open PR
+  (#8879). Distill called them residue; finding where each belonged took a trip
+  through another project's session logs. Ideas B-E in the brainstorm address
+  this; none is built yet.
 
 - **GitHub will not serve a commit by sha through another repo of the fork
   network.** Measured 2026-12-02: `git fetch <BIMvoice or upstream> <sha of a
