@@ -682,7 +682,7 @@ def cluster_residue(repo, residue, max_gap=3):
 # --------------------------------------------------------------------------- #
 
 def distill(repo, base, branch, pr_index_path=DEFAULT_PR_INDEX, harvest=True,
-            github=None):
+            github=None, explain=True, fork_refs=None):
     """`github` is the owner/name to ask about PRs the snapshot does not know,
     set when PR heads were fetched fresh (--fetch-prs)."""
     by_num, by_owner_branch = load_pr_index(pr_index_path)
@@ -831,6 +831,25 @@ def distill(repo, base, branch, pr_index_path=DEFAULT_PR_INDEX, harvest=True,
 
     clusters = cluster_residue(repo, residue) if residue else []
 
+    # What each residue commit is: a squash of a PR, glue between PRs, a fix
+    # for one PR, or the curator's own work (residue_explain.py).
+    explained = []
+    if residue and explain:
+        import residue_explain
+        branch_prs = list(dict.fromkeys(order_seq + [row["pr"] for row in cherry_picked]))
+        cherry_map = {
+            c["sha"]: row["pr"] for c, row in zip(commits, provenance)
+            if row.get("classification") == "cherry-picked"
+        }
+        heads = pr_refs(repo)
+        explainer = residue_explain.Explainer(
+            repo, base, branch, heads, branch_prs, cherry_map,
+            open_prs=set(by_num) if pr_index_ok else None,
+            fork_refs=fork_refs,
+            merged_heads={int(p): sha for p, sha in validated.items()},
+        )
+        explained = [explainer.explain(c) for c in residue]
+
     resolutions = []
     if harvest:
         for c in commits:
@@ -891,6 +910,7 @@ def distill(repo, base, branch, pr_index_path=DEFAULT_PR_INDEX, harvest=True,
             "subjects": len(cherry_index),
         },
         "clusters": clusters,
+        "residue_explained": explained,
         "probable": probable,
         "unattributed_merges": unattributed_merges,
         "absorbed": sorted(absorbed),
@@ -1196,6 +1216,12 @@ def render(result, top=12):
         )
         out.append("  likeliest candidates for becoming real PRs.")
         out.append("")
+        if r.get("residue_explained"):
+            import residue_explain
+            out.append("  What each commit is:")
+            out.append("")
+            out.extend(residue_explain.render(r["residue_explained"]))
+            out.append("")
 
     return "\n".join(out)
 
@@ -1228,6 +1254,11 @@ def main(argv=None):
              f"{FETCHED_PR_NAMESPACE}/, so PRs opened or updated since the "
              "checkout's last fetch are seen",
     )
+    ap.add_argument(
+        "--fork", metavar="OWNER/REPO", default=None,
+        help="also look for residue commits on this fork's branches (fetched into refs/distill/fork/)",
+    )
+    ap.add_argument("--no-explain", action="store_true", help="do not say what each residue commit is")
     args = ap.parse_args(argv)
 
     try:
@@ -1246,9 +1277,22 @@ def main(argv=None):
                 print(f"ℹ️  Using {len(kept)} PR heads from an earlier --fetch-prs "
                       f"({FETCHED_PR_NAMESPACE}/); pass --fetch-prs to refresh them",
                       file=sys.stderr)
+        fork_refs = None
+        if args.fork:
+            subprocess.run(
+                ["git", "-C", args.repo, "fetch", "-q", f"https://github.com/{args.fork}.git",
+                 "+refs/heads/*:refs/distill/fork/*"],
+                capture_output=True,
+            )
+            fork_refs = {}
+            for line in git(["for-each-ref", "--format=%(objectname) %(refname)", "refs/distill/fork/"], args.repo).splitlines():
+                sha, _, ref = line.partition(" ")
+                fork_refs[ref.strip()[len("refs/distill/fork/"):]] = sha.strip()
+            print(f"🔄 {len(fork_refs)} branches of {args.fork} fetched into refs/distill/fork/", file=sys.stderr)
         result = distill(
             args.repo, args.base, args.branch,
             pr_index_path=args.pr_index, harvest=not args.no_harvest, github=github,
+            explain=not args.no_explain, fork_refs=fork_refs,
         )
     except RuntimeError as e:
         print(f"❌ {e}", file=sys.stderr)

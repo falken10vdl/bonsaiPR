@@ -52,6 +52,19 @@ That writes `profiles/<name>.json` and `profiles/<name>.provenance.json`. Read
 the provenance file before trusting the profile — it records how every commit
 was attributed and with what confidence.
 
+Commits on your branch that belong to no PR are listed as **residue**, each with
+what it most likely is:
+
+- **squash**: its change matches an open PR's combined diff, so select that PR instead;
+- **glue**: it changes or uses code from two or more PRs, so it belongs to none of
+  them; you get a glue entry to fill in (§6.2);
+- **fix**: it touches only one PR's code, so put it on that PR's branch;
+- **own**: it touches only upstream code, so it's your own work.
+
+Add `--fork <you>/IfcOpenShell` to also find residue that is already on a branch
+of your fork but not yet a PR. Glue and fixes are found by blaming the lines a
+commit changes and by the names it uses, so treat them as a strong hint, not proof.
+
 Otherwise, copy `profiles/example-curated.json`, rename it, and replace the
 contents. A PR listed in an allowlist is built even while it's a draft: listing
 it is choosing it. Add `"exclude": {"drafts": true}` to skip drafts anyway.

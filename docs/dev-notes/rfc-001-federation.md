@@ -32,7 +32,8 @@ bit us, and what is still open.
 | — | pins from elsewhere (`"from"`): carry a fix to a PR you can't push to | done |
 | — | `replay.py` (replay / culprit / check-pr) + `build_checks.py` shared by stages 0 and 1 | done |
 | — | `replay.py --resolve-from`: resolve conflicts from the curator's build branch by context, divergence check, `--write-pins` (`branch_resolutions.py`) | done |
-| — | glue entries: curator's commits joining PRs, cherry-picked after their `after` PRs | done, untested in CI |
+| — | glue entries: curator's commits joining PRs, cherry-picked after their `after` PRs | done |
+| — | distill explains residue: squash / glue / fix / own, `--fork` (`residue_explain.py`) | done |
 | — | manifest consolidated onto stage 0 | done |
 | — | `docs/TUTORIAL.md` — curator + subscriber walkthrough | done |
 | 4 / 5 | maintainer digest / attestations | **need buy-in — nothing to build until someone asks** |
@@ -91,8 +92,12 @@ both statements, not routine.
   were integration fixes between PRs (mirror sync between #7003 and #10348, the
   library row file between #10478 and #10479) or a squash of an open PR
   (#8879). Distill called them residue; finding where each belonged took a trip
-  through another project's session logs. Ideas B-E in the brainstorm address
-  this; none is built yet.
+  through another project's session logs. Distill now says what each residue
+  commit is. On that branch it got all three right, but only after two fixes:
+  stacked PRs hold each other's commits, so a blamed commit belongs to the
+  *first* PR in build order holding it; and blame cannot see that a fix to
+  #10479's lines uses #10478's new names, so the names a commit adds are traced
+  to the PR that introduced them.
 
 - **GitHub will not serve a commit by sha through another repo of the fork
   network.** Measured 2026-12-02: `git fetch <BIMvoice or upstream> <sha of a
