@@ -31,6 +31,7 @@ bit us, and what is still open.
 | — | pin fallback: build a validated commit when a PR's head breaks | done |
 | — | pins from elsewhere (`"from"`): carry a fix to a PR you can't push to | done |
 | — | `replay.py` (replay / culprit / check-pr) + `build_checks.py` shared by stages 0 and 1 | done |
+| — | `replay.py --resolve-from`: resolve conflicts from the curator's build branch by context, divergence check, `--write-pins` (`branch_resolutions.py`) | done, local only |
 | — | manifest consolidated onto stage 0 | done |
 | — | `docs/TUTORIAL.md` — curator + subscriber walkthrough | done |
 | 4 / 5 | maintainer digest / attestations | **need buy-in — nothing to build until someone asks** |
@@ -76,6 +77,15 @@ both statements, not routine.
   `ifc2ca` called a function its own `util` had removed, and the removed-API
   check blamed the first PR carrying the commit (#10479). It now skips lines the
   base itself carries.
+- **Merge-commit harvesting finds nothing on a cherry-picked branch.** distill's
+  harvest reads resolutions only from merge commits; on the 2026-12-10 branch it
+  found 0. Resolving by context from the branch's files instead (2026-12-10,
+  this morning's state): 11 of 12 conflict hunks, 4 of 5 dropped PRs; the miss
+  conflicted with upstream code newer than the branch. A divergence check on
+  the functions each PR changes caught the one conflict-free miss (#10478's
+  `load_library_files` with #8352), with three false alarms (later PRs, and a
+  deliberate fix). `replay.py --write-pins` produced #7908's pin identical, tree
+  for tree, to the one made by hand.
 - **The distill cannot see glue.** Three loose commits on the 2026-12-10 branch
   were integration fixes between PRs (mirror sync between #7003 and #10348, the
   library row file between #10478 and #10479) or a squash of an open PR

@@ -15,9 +15,17 @@ check-pr  before pushing a change to a PR, replays the profile with that PR at
           REF instead of its current head, and reports what changes: whether it
           still lands, and any other PR that lands or drops because of it.
 
-Nothing in the repository changes: merges are done with `git merge-tree` and
-`git commit-tree`, which only add loose objects, and the checks read files with
-`git archive` into a temporary folder. PR heads are looked up as refs/pull/<n>,
+--resolve-from BRANCH (replay) resolves a dropped PR's conflicts from a
+          curator's build branch, by the lines around each hunk, and lists the
+          functions the resolved PRs change that still differ from the branch
+          (--divergence: for every PR). --write-pins PREFIX saves each resolved
+          PR as branch PREFIX<n>: its head with only the PRs it collides with
+          merged in, ready to push and use as a pin with "from".
+
+Nothing in the repository changes, except the branches --write-pins asks for:
+merges are done with `git merge-tree` and `git commit-tree`, which only add
+loose objects, resolved files go through a temporary index, and the checks read
+files with `git archive` into a temporary folder. PR heads are looked up as refs/pull/<n>,
 refs/pull/<n>/head, refs/distill/pull/<n>[/head] (left by distill.py) or
 refs/remotes/pr/<n>. --fetch first fetches the base branch and every PR head
 from GitHub into refs/pull/*; that adds thousands of refs, so prefer a scratch
@@ -36,6 +44,7 @@ import subprocess
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bonsaipr_profile
+from branch_resolutions import Resolver, divergence
 from build_checks import find_import_time_bim_access, find_removed_api_calls
 
 PR_REFS = ("refs/pull/{n}", "refs/pull/{n}/head", "refs/distill/pull/{n}", "refs/distill/pull/{n}/head", "refs/remotes/pr/{n}")
@@ -73,7 +82,7 @@ class Repo:
 class Plan:
     """The profile's PRs in build order, with their heads and pins."""
 
-    def __init__(self, repo, profile, base, overrides, no_pin=()):
+    def __init__(self, repo, profile, base, overrides, no_pin=(), resolver=None):
         self.repo = repo
         self.profile = profile
         data = profile.data
@@ -85,6 +94,8 @@ class Plan:
         self.overrides = overrides
         # PRs not allowed to fall back to their pin: check-pr tests a proposed head as it is.
         self.no_pin = set(no_pin)
+        # Resolves conflicts from the curator's build branch when a PR drops (--resolve-from).
+        self.resolver = resolver
 
     def candidates(self, n):
         """[(sha, how)]: the PR's head (or an override), then its pin."""
@@ -118,7 +129,15 @@ class Plan:
                     steps.append((n, head, sha))
                     break
             else:
-                results[n] = ("dropped", ", ".join(os.path.basename(f) for f in files))
+                new = None
+                if self.resolver:
+                    new, report = self.resolver.merge(head, cands[0][0], f"replay #{n}, resolved from {self.resolver.branch_name}")
+                if new:
+                    head = new
+                    results[n] = ("resolved", "; ".join(f"{os.path.basename(p)} {r}" for p, r in report.items()))
+                    steps.append((n, head, cands[0][0]))
+                else:
+                    results[n] = ("dropped", ", ".join(os.path.basename(f) for f in files))
         return head, results, steps
 
     def merge_step(self, head, sha):
@@ -126,12 +145,58 @@ class Plan:
 
 
 def summarize(results):
-    landed = [n for n, (s, _) in results.items() if s == "landed"]
+    landed = [n for n, (s, _) in results.items() if s in ("landed", "resolved")]
     via_pin = [n for n in landed if results[n][1] == "pin"]
-    print(f"landed {len(landed)} of {len(results)} ({len(via_pin)} via pin: {via_pin})")
+    resolved = [n for n in landed if results[n][0] == "resolved"]
+    extra = f"; {len(resolved)} resolved from the branch: {resolved}" if resolved else ""
+    print(f"landed {len(landed)} of {len(results)} ({len(via_pin)} via pin: {via_pin}{extra})")
     for n, (status, detail) in results.items():
         if status != "landed":
             print(f"  {status} #{n}: {detail}")
+
+
+def write_pins(repo, plan, steps, results, prefix, max_rounds=6):
+    """For each PR resolved from the branch, a pin: its head with the PRs it collides with merged in.
+
+    Only the PRs it actually collides with, one at a time and resolved from the
+    branch, so the pin carries that PR plus the least of the stack it needs. Saved
+    as local branch <prefix><n>. Returns {pr: (branch, sha)}.
+    """
+    out = {}
+    order = [n for n, _, _ in steps]
+    heads = {n: h for n, h, _ in steps}
+    for n, (status, _) in results.items():
+        if status != "resolved":
+            continue
+        pin = plan.candidates(n)[0][0]
+        merged_in = []
+        for _ in range(max_rounds):
+            culprit = None
+            for m in order[: order.index(n)]:
+                if not repo.merge(heads[m], pin)[0]:
+                    culprit = m
+                    break
+            if culprit is None:
+                break
+            # A culprit that was itself resolved brings its pin, which already holds
+            # its resolutions; its raw head would bring them back as conflicts.
+            culprit_sha = out[culprit][1] if culprit in out else next(sha for m, _, sha in steps if m == culprit)
+            new, report = plan.resolver.merge(
+                pin, culprit_sha,
+                f"Merge #{culprit} into #{n} for the curated build\n\nConflicts resolved as on {plan.resolver.branch_name}.",
+            )
+            if not new or repo.git("rev-parse", f"{new}^{{tree}}").stdout == repo.git("rev-parse", f"{pin}^{{tree}}").stdout:
+                print(f"  #{n}: could not resolve against #{culprit}: {report or 'no progress'}")
+                pin = None
+                break
+            pin = new
+            merged_in.append(culprit)
+        if pin:
+            name = f"{prefix}{n}"
+            repo.git("branch", "-f", name, pin)
+            out[n] = (name, pin)
+            print(f"  #{n}: {name} = {pin[:10]} (its head with #{', #'.join(map(str, merged_in))} merged in)")
+    return out
 
 
 def run_checks(repo, plan, tip, steps):
@@ -190,6 +255,13 @@ def main(argv=None):
     ap.add_argument("--head", default=None, help="check-pr: the PR's proposed new head")
     ap.add_argument("--checks", action="store_true", help="replay: also run the build checks on the result")
     ap.add_argument("--fetch", action="store_true", help="fetch the base branch and all PR heads from GitHub first")
+    ap.add_argument("--resolve-from", default=None, metavar="REF",
+                    help="replay: resolve a dropped PR's conflicts from this build branch, by context")
+    ap.add_argument("--divergence", action="store_true",
+                    help="with --resolve-from: compare every PR's functions with the branch, not only resolved PRs'")
+    ap.add_argument("--write-pins", default=None, metavar="PREFIX",
+                    help="with --resolve-from: save a pin branch PREFIX<n> for each resolved PR")
+    ap.add_argument("--no-pin", default="", metavar="N,N", help="never fall back to these PRs' pins")
     args = ap.parse_args(argv)
 
     repo = Repo(os.path.abspath(args.repo))
@@ -221,11 +293,21 @@ def main(argv=None):
             print("  no other PR changes")
         return 0 if after[n][0] == "landed" and not any(after[m][0] != "landed" for m in changed) else 1
 
-    plan = Plan(repo, profile, base, overrides)
+    resolver = Resolver(repo, args.resolve_from) if args.resolve_from else None
+    no_pin = {int(x) for x in args.no_pin.split(",") if x.strip()}
+    plan = Plan(repo, profile, base, overrides, no_pin=no_pin, resolver=resolver)
     tip, results, steps = plan.run()
     if args.command == "replay":
         summarize(results)
         print(f"tip {tip}")
+        if resolver:
+            prs = [(n, sha) for n, _, sha in steps if args.divergence or results[n][0] == "resolved"]
+            found = divergence(resolver, plan.base, tip, prs)
+            print(f"differs from {args.resolve_from}, in functions the PRs change: {sum(map(len, found.values()))}")
+            for n, names in found.items():
+                print(f"  #{n}: {', '.join(names)}")
+            if args.write_pins:
+                write_pins(repo, plan, steps, results, args.write_pins)
         ok = run_checks(repo, plan, tip, steps) if args.checks else True
         return 0 if ok else 1
     culprits(repo, plan, steps, args.prs or [n for n, (s, _) in results.items() if s == "dropped"])

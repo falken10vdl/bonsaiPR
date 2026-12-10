@@ -384,7 +384,25 @@ python replay.py check-pr 10501 --head my-branch --repo ../scratch.git --profile
 ```
 
 `--checks` runs the build's own checks on the result: calls to functions the
-base removed, and bim modules reaching `bonsai.bim.*` while loading. `check-pr`
+base removed, and bim modules reaching `bonsai.bim.*` while loading.
+
+**If you build by hand, your build branch already holds your resolutions.**
+`--resolve-from <your build branch>` uses them: when a PR conflicts, each
+conflict hunk is looked up by the lines around it in your branch's version of
+the file, and your branch's text is used. `--write-pins pr-` then saves each
+resolved PR as a branch `pr-<n>`: its head with only the PRs it collides with
+merged in, ready to push to your fork and use as a pin with `"from"` (§6.2).
+
+```bash
+python replay.py replay --repo ../scratch.git --profile openingdesign     --resolve-from my-build-branch --write-pins pr-
+```
+
+A merge can apply cleanly and still be wrong, so the same run lists every
+function a resolved PR changes that differs from your branch (`--divergence`
+does it for every PR). Read that list: it shows resolutions that were not
+conflicts, and work on your branch that is in no PR. A conflict with code your
+branch is too old to have, newer upstream code for instance, cannot be resolved
+this way and still drops. `check-pr`
 is for before you push to a PR: it builds the profile with that PR at the new
 head, never falling back to its pin, and lists any other PR that lands or drops
 because of it. It exits non-zero when something breaks.
