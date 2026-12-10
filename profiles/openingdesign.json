@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "name": "openingdesign",
-  "description": "Distilled from branch Ryan_build-0.8.6-alpha2607071335 and retargeted to v0.9.0: its open PRs - those merged on the branch and those cherry-picked onto it in whole or in substance - in the branch's history order, except #8228 moved ahead of #7813 and #8598 (added by hand) last. #8676, #9840 and #8585 added 2026-10-07, distilled from Frankenstein_build-0.9.0-alpha2610051742 (picked in full, #8585 with one commit adapted); #9851 added by hand 2026-10-07; the stacked structural series #9868-#10064, #9867 (since merged upstream) added 2026-10-11, distilled from Frankenstein_build-0.9.0-alpha2610072353 (code picked in full; tests and docs not); #9555 pinned to its newer head, whose two latest commits were picked there. PRs since merged upstream (latest #9478) and 23 closed ones are left out (latest #8258, closed 2026-10-10), as is #8971 (overlaps #8200 throughout one function; left out by choice). On 2026-10-11, after upstream's edit_pset/add_representation settings and get_placement refactors, #7833, #8669 and #9517 were rebased and #8298, #8345, #8251, #8598, #8336 and #7003 had v0.9.0 merged in; #7669 was rebased onto v0.9.0 with its author's agreement. Later that day v0.9.0 was also merged into #9868-#9905, #7648/#9523, #8548, #7798/#7965/#8083 and #8304 so their calls to util.placement functions upstream removed use get_placement. On 2026-11-08 a distill of Frankenstein_build-0.9.0-alpha2610112324 added 45 PRs (the structural series to #10064, the group UI stack #9980-#9989, #10174/#10175 and others); #8344, #8676 and #9867 merged upstream and #9228 was closed as superseded, so they are out; 22 PRs were updated for v0.9.0 6a5283ac79 (#7798 chain renumbered after #9963, #7781 follows #9984's container tools, others moved clear of each other). On 2026-11-10 a distill of Frankenstein_build-0.9.0-alpha2611091534 added #10181 and #10184 and moved #9555 to its newest head; #10098 merged upstream. On 2026-11-25 a distill of Frankenstein_build-0.9.0-alpha2611101901 added #10198, #10204, #10202, #10227, #10228, #10349, #10350, #10348 and #10347 (#10347 now stacked on #8200), and moved #9589 and every other pin to its PR's newest head; 36 closed or merged PRs left, among them the structural series #9868-#10064 (closed upstream, so its statics calculator and reports leave the build), #10118, #10174, #10175 and #10181. For v0.9.0 112de6e941, #9047, #9021, #10045, #9517, #10039 and #8658 had v0.9.0 merged in. On 2026-11-27 a distill of Frankenstein_build-0.9.0-alpha2611252105 added #10368 (stacked on #10348), with its additions moved clear of #8548; #8429 and #9327 were closed, so they are out. On 2026-11-29 a distill of Frankenstein_build-0.9.0-alpha2611280229 added #10391, #10399 and #10400 (stacked on #10348) and moved #10347, #10348 and #10368 to their newest heads; #10391 had its debug info moved clear of #9840, and #10399 and #10400 import names from math rather than math itself, clear of #7003. Later that day #10403 (restart hint when a dependency is missing on load) was added, and #10391 reports where Bonsai would load from when it never imported. On 2026-12-02 #10403 merged upstream and left, #10045 moved to its newest head, #9307 had v0.9.0 29105e0dce merged in, and #8293, whose organisation fork cannot receive maintainer pushes, is pinned from theoryshaw/IfcOpenShell:pr-8293-on-v0.9.0, its fix rebased onto v0.9.0 as one commit with its author kept, until its own head merges again; the 11 v0.8.0-era PRs that no longer merge on v0.9.0 (#7342, #7523, #7653, #7659, #7813, #7851, #7920, #7937, #7986, #7993, #8145) were removed by choice, still open upstream. Later that day #10045 kept COUNT spacing when loading a system with an infill count (c3222693bf). Pins are the heads last validated at v0.9.0 29105e0dce (189 PRs, 189 pins, one from elsewhere), 2026-12-02.",
+  "description": "Distilled from branch Ryan_build-0.8.6-alpha2607071335 and retargeted to v0.9.0: its open PRs - those merged on the branch and those cherry-picked onto it in whole or in substance - in the branch's history order, except #8228 moved ahead of #7813 and #8598 (added by hand) last. #8676, #9840 and #8585 added 2026-10-07, distilled from Frankenstein_build-0.9.0-alpha2610051742 (picked in full, #8585 with one commit adapted); #9851 added by hand 2026-10-07; the stacked structural series #9868-#10064, #9867 (since merged upstream) added 2026-10-11, distilled from Frankenstein_build-0.9.0-alpha2610072353 (code picked in full; tests and docs not); #9555 pinned to its newer head, whose two latest commits were picked there. PRs since merged upstream (latest #9478) and 23 closed ones are left out (latest #8258, closed 2026-10-10), as is #8971 (overlaps #8200 throughout one function; left out by choice). On 2026-10-11, after upstream's edit_pset/add_representation settings and get_placement refactors, #7833, #8669 and #9517 were rebased and #8298, #8345, #8251, #8598, #8336 and #7003 had v0.9.0 merged in; #7669 was rebased onto v0.9.0 with its author's agreement. Later that day v0.9.0 was also merged into #9868-#9905, #7648/#9523, #8548, #7798/#7965/#8083 and #8304 so their calls to util.placement functions upstream removed use get_placement. On 2026-11-08 a distill of Frankenstein_build-0.9.0-alpha2610112324 added 45 PRs (the structural series to #10064, the group UI stack #9980-#9989, #10174/#10175 and others); #8344, #8676 and #9867 merged upstream and #9228 was closed as superseded, so they are out; 22 PRs were updated for v0.9.0 6a5283ac79 (#7798 chain renumbered after #9963, #7781 follows #9984's container tools, others moved clear of each other). On 2026-11-10 a distill of Frankenstein_build-0.9.0-alpha2611091534 added #10181 and #10184 and moved #9555 to its newest head; #10098 merged upstream. On 2026-11-25 a distill of Frankenstein_build-0.9.0-alpha2611101901 added #10198, #10204, #10202, #10227, #10228, #10349, #10350, #10348 and #10347 (#10347 now stacked on #8200), and moved #9589 and every other pin to its PR's newest head; 36 closed or merged PRs left, among them the structural series #9868-#10064 (closed upstream, so its statics calculator and reports leave the build), #10118, #10174, #10175 and #10181. For v0.9.0 112de6e941, #9047, #9021, #10045, #9517, #10039 and #8658 had v0.9.0 merged in. On 2026-11-27 a distill of Frankenstein_build-0.9.0-alpha2611252105 added #10368 (stacked on #10348), with its additions moved clear of #8548; #8429 and #9327 were closed, so they are out. On 2026-11-29 a distill of Frankenstein_build-0.9.0-alpha2611280229 added #10391, #10399 and #10400 (stacked on #10348) and moved #10347, #10348 and #10368 to their newest heads; #10391 had its debug info moved clear of #9840, and #10399 and #10400 import names from math rather than math itself, clear of #7003. Later that day #10403 (restart hint when a dependency is missing on load) was added, and #10391 reports where Bonsai would load from when it never imported. On 2026-12-02 #10403 merged upstream and left, #10045 moved to its newest head, #9307 had v0.9.0 29105e0dce merged in, and #8293, whose organisation fork cannot receive maintainer pushes, is pinned from theoryshaw/IfcOpenShell:pr-8293-on-v0.9.0, its fix rebased onto v0.9.0 as one commit with its author kept, until its own head merges again; the 11 v0.8.0-era PRs that no longer merge on v0.9.0 (#7342, #7523, #7653, #7659, #7813, #7851, #7920, #7937, #7986, #7993, #8145) were removed by choice, still open upstream. Later that day #10045 kept COUNT spacing when loading a system with an infill count (c3222693bf). On 2026-12-10 a distill of Frankenstein_build-0.9.0-alpha2612030024 added #7908 (a draft), #10438, #10454, #10478, #10479, #10502, #8879 and #10501, whole PRs where only part was picked, at their newest heads; #10479 registers its operator in alphabetical order, clear of #10478, and #10502 joins the two so a library type updates from its row's own file. #9840, #10478 and #10501 were updated for v0.9.0 554c92fdbe and the PRs merged before them; #7908 and #10478 are pinned from theoryshaw/IfcOpenShell (pr-7908-on-8242, pr-10478-on-8352): each its head with #8242 or #8352 merged in, resolved as on the build branch. Pins are the heads last validated at v0.9.0 554c92fdbe (197 PRs, 197 pins, three from elsewhere), 2026-12-10.",
   "maintainer": "OpeningDesign",
   "base": {
     "repo": "IfcOpenShell/IfcOpenShell",
@@ -38,6 +38,7 @@
       7892,
       7895,
       7899,
+      7908,
       7915,
       7916,
       7917,
@@ -131,6 +132,7 @@
       8707,
       8718,
       8822,
+      8879,
       8926,
       8928,
       9016,
@@ -198,7 +200,13 @@
       10368,
       10391,
       10399,
-      10400
+      10400,
+      10438,
+      10454,
+      10478,
+      10479,
+      10501,
+      10502
     ],
     "authors": []
   },
@@ -397,7 +405,15 @@
     10368,
     10391,
     10399,
-    10400
+    10400,
+    7908,
+    10438,
+    10454,
+    10478,
+    10479,
+    10502,
+    8879,
+    10501
   ],
   "pin": {
     "5452": "99958f7c73927fb22e343ab724b21e4199dc2755",
@@ -428,6 +444,10 @@
     "7892": "9e585f23fdb236db93241dd0188fe6153c00224d",
     "7895": "5130e40fc5ffa06bac24fac254eebbce3bfeffc0",
     "7899": "d33a432857fa3fb134d1c1de0298ef16b7dbaf14",
+    "7908": {
+      "sha": "836ff9cb6cdac4d4dbca36b64497f40ee11cd5c5",
+      "from": "theoryshaw/IfcOpenShell:pr-7908-on-8242"
+    },
     "7915": "293156efd65f95377f4b837a582441d9a2fdf042",
     "7916": "15c1b701672a57a688ab24260ac9301ed6db03a3",
     "7917": "e680f3bf623ba7509eea9d7430ad8694ec702783",
@@ -443,7 +463,7 @@
     "8012": "66c2f1a0cd8a0e66f6a91e994fff594d1665b212",
     "8032": "45dc5397611ec762ece615db33b22935ec670c81",
     "8055": "85b1d93c3e4e1db8a0bf810e5c696c1f72a67087",
-    "8083": "b392f8ed18b476b35556d0200435f994703812ff",
+    "8083": "5f642b8ad395c0233424fa157c3ed24a4a98a3ce",
     "8086": "70476b4263a83e10739a1a1da1a7b6c2b0188118",
     "8087": "d4354ce9949c6aad1e7b932facfea106e4c26c49",
     "8123": "0e7711e0154fab7bdb08cc3d1984f23605c38d84",
@@ -524,6 +544,7 @@
     "8707": "df9e89a37f9b089078f93bf4f689c7f0dccb17e8",
     "8718": "a14b4b911508cc86b33b52eddd52daa46e8d92d3",
     "8822": "3c9dfefbd86699ea015dad2c490248b2ebe32b5f",
+    "8879": "1b3f4efec4e1785fccc9ac4d30060a4ffc3220b5",
     "8926": "6a88d37485ce732807196dd85bcf84ed9eef4984",
     "8928": "1b6b125ea22a7a8acd1ad324886b5961ea833320",
     "9016": "afbd179edef639e01166b5d7c36733573ccba650",
@@ -557,7 +578,7 @@
     "9557": "aef65718f9b53bb2678d254f34f1bfc83c7dbc7e",
     "9589": "fd653b10fcc79d5034f10fced5deeb73894fabbc",
     "9765": "c0adc2485cd736ddb408819dd62c6153ec8d80d1",
-    "9840": "2c061fac355b11140e5cd477c0f42d9d94034918",
+    "9840": "5a6893fe5d9b3d6ddb78a996dfab3ca2247d641e",
     "9851": "b1aacbad7a24d32e44a25754d4d59c7908ce9171",
     "9980": "20c93563f767982f35f156af5c4aedfc8e22bde4",
     "9981": "0febb065140b58fc74d601e85cfef86c6ffe99af",
@@ -571,7 +592,7 @@
     "9989": "2399fcf922c01392fc510ddb5f102f5d0137341a",
     "10039": "65af758f6af5feffa61d1d8ee0bfacf9d57f45f2",
     "10041": "19b2c591191103589056337d1f6a1d9ef45d548d",
-    "10045": "c3222693bf0facbea9cfe8d5341c25f6e738f74c",
+    "10045": "63d60d7cf0527996747310cb49a56777a8ab9b82",
     "10058": "f2d6754c47a9627e82568a1c9d305fab6afc119f",
     "10100": "a2fd66d886b8c46b9404b9df8c6550c430dfc0ed",
     "10137": "91dc2ef37326f2cdd158b65f8c00154f972bd06d",
@@ -591,6 +612,15 @@
     "10368": "56a728a9c846d7b4c3f11dfeceaff4ee69632ad1",
     "10391": "a7739b9b6abccbc768db16960dd79060c17c53ec",
     "10399": "41f72f6acaaa0e5789cbaf03a72dc7b6473455db",
-    "10400": "f6ed2f59de12aa34046c79219c6417e7253520b8"
+    "10400": "f6ed2f59de12aa34046c79219c6417e7253520b8",
+    "10438": "4a167191f46580a7f71cdbd4193617cf5226df20",
+    "10454": "94efe63569f388a8b5bd621eee79a7e4fb843a99",
+    "10478": {
+      "sha": "5cd81481ae836d7fb5ae17a71e84526d16a4a759",
+      "from": "theoryshaw/IfcOpenShell:pr-10478-on-8352"
+    },
+    "10479": "52326c9ab404ef56701ec42dd1c7dd4886fbb1e0",
+    "10501": "1004c0d430bbed10322cdaa648432e336db91c21",
+    "10502": "a2114e596bf29eb12f8cb85c054bc6af2dee310f"
   }
 }
