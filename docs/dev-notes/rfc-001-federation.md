@@ -31,7 +31,8 @@ bit us, and what is still open.
 | — | pin fallback: build a validated commit when a PR's head breaks | done |
 | — | pins from elsewhere (`"from"`): carry a fix to a PR you can't push to | done |
 | — | `replay.py` (replay / culprit / check-pr) + `build_checks.py` shared by stages 0 and 1 | done |
-| — | `replay.py --resolve-from`: resolve conflicts from the curator's build branch by context, divergence check, `--write-pins` (`branch_resolutions.py`) | done, local only |
+| — | `replay.py --resolve-from`: resolve conflicts from the curator's build branch by context, divergence check, `--write-pins` (`branch_resolutions.py`) | done |
+| — | glue entries: curator's commits joining PRs, cherry-picked after their `after` PRs | done, untested in CI |
 | — | manifest consolidated onto stage 0 | done |
 | — | `docs/TUTORIAL.md` — curator + subscriber walkthrough | done |
 | 4 / 5 | maintainer digest / attestations | **need buy-in — nothing to build until someone asks** |

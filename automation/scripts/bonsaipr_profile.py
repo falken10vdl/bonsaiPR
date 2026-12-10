@@ -186,6 +186,35 @@ def _normalize_pin_sources(raw):
     return sources
 
 
+def _normalize_glue(raw):
+    """The profile's glue: curator's commits applied after the PRs they join.
+
+    A glue entry is a commit that belongs to no single PR - a fix that only
+    makes sense with two PRs together, such as mirror sync between #7003's
+    mirroring and #10348's extrusion handle. It is applied as a cherry-pick (its
+    own change, not its history) right after the last of its `after` PRs in build
+    order, fetched from `from` like a pin from elsewhere.
+    """
+    out = []
+    for entry in raw or []:
+        if not isinstance(entry, dict):
+            continue
+        after = []
+        for n in entry.get("after") or []:
+            try:
+                after.append(int(str(n).lstrip("#")))
+            except (TypeError, ValueError):
+                continue
+        out.append({
+            "name": str(entry.get("name") or "").strip(),
+            "after": after,
+            "sha": str(entry.get("sha") or "").strip(),
+            "from": str(entry.get("from") or "").strip(),
+            "note": str(entry.get("note") or "").strip(),
+        })
+    return out
+
+
 def parse_pin_source(source):
     """(clone url, ref to fetch, web url) for a pin's "from", or None if malformed."""
     m = _PIN_SOURCE.match(source or "")
@@ -252,6 +281,7 @@ class Profile:
         self.prefer = _normalize_prefer(self.data.get("prefer"))
         self.pins = _normalize_pins(self.data.get("pin"))
         self.pin_sources = _normalize_pin_sources(self.data.get("pin"))
+        self.glue = _normalize_glue(self.data.get("glue"))
         self.orders = self.data.get("orders") or []
 
     # -- compat surface: exactly what 00_clone_merge already consumes -------- #
@@ -346,6 +376,8 @@ class Profile:
             bits.append(f"pinned={len(self.pins)}")
         if self.pin_sources:
             bits.append(f"pinned-elsewhere={len(self.pin_sources)}")
+        if self.glue:
+            bits.append(f"glue={len(self.glue)}")
         if self.prefer:
             bits.append(f"prefer={len(self.prefer)}")
         if self.exclude_cpp:
@@ -502,6 +534,28 @@ def validate(data, source="(profile)"):
             warnings.append(
                 f"{source}: pin[{key}].from = {value['from']!r} is neither "
                 f"'owner/repo#N' nor 'owner/repo:ref'; the pin cannot be fetched"
+            )
+
+    selected = _as_int_set(select.get("prs"))
+    names = set()
+    for i, entry in enumerate(_normalize_glue(data.get("glue"))):
+        label = entry["name"] or f"glue[{i}]"
+        if not entry["name"]:
+            warnings.append(f"{source}: glue[{i}] has no name")
+        elif entry["name"] in names:
+            warnings.append(f"{source}: glue name {entry['name']!r} is used twice")
+        names.add(entry["name"])
+        if not re.fullmatch(r"[0-9a-fA-F]{40}", entry["sha"]):
+            warnings.append(f"{source}: glue {label!r} needs a full 40-character 'sha'")
+        if not parse_pin_source(entry["from"]):
+            warnings.append(f"{source}: glue {label!r} 'from' must be 'owner/repo:ref' or 'owner/repo#N'")
+        if not entry["after"]:
+            warnings.append(f"{source}: glue {label!r} names no 'after' PRs, so it applies before every PR")
+        missing = [n for n in entry["after"] if mode == MODE_ALLOWLIST and n not in selected]
+        if missing:
+            warnings.append(
+                f"{source}: glue {label!r} comes after PRs the profile does not select "
+                f"({', '.join(f'#{n}' for n in missing)}); they count as part of the base"
             )
 
     if mode == MODE_ALLOWLIST and not (select.get("prs") or select.get("authors")):
@@ -739,6 +793,8 @@ def main(argv=None):
             print(f"  pins            {profile.pins}")
         if profile.pin_sources:
             print(f"  pinned from     {profile.pin_sources}")
+        for entry in profile.glue:
+            print(f"  glue            {entry['name']}: {entry['sha'][:10]} from {entry['from']}, after #{', #'.join(map(str, entry['after']))}")
         if profile.prefer:
             print(f"  prefer          {profile.prefer}")
         arch = profile.architectural_objections()

@@ -369,6 +369,33 @@ the build uses their head again, and the next time you refresh pins to newest
 heads the pin becomes a plain commit. If their head contains your exact pinned
 commit, stage 0 also prints that the `from` is no longer needed.
 
+**Glue: a fix that joins two PRs.** Some fixes belong to no single PR. Mirror
+sync on profile moves needs #7003's mirroring and #10348's extrusion handle
+together, so it can't live on either, and a pin can't carry it: a pin is used
+only when a PR's head fails to merge, and both of these merge fine. List such a
+commit as glue:
+
+```json
+"glue": [
+  {
+    "name": "mirror-sync-profile-edits",
+    "after": [7003, 10348],
+    "sha": "aafc063a44…",
+    "from": "theoryshaw/IfcOpenShell:glue/mirror-sync-profile-edits",
+    "note": "Mirror sync also on profile moves and depth edits"
+  }
+]
+```
+
+Stage 0 cherry-picks it, applying only its own change, right after the last of
+its `after` PRs in build order. It's skipped if one of those PRs didn't land, and
+reported as *already present* when its change is already in the build, usually
+because an author took it, which means the entry can go. The report lists glue
+in a table of its own and the manifest records it under `glue`, apart from the
+PRs, because it's your code, not an author's. Make its parent a commit that
+already holds the PRs it joins (for example one PR's head with the other merged
+in), so the cherry-pick applies just the fix.
+
 ### 6.3 Replaying locally, and keeping your own PRs clear of each other
 
 `automation/scripts/replay.py` builds the profile the way stage 0 does, without

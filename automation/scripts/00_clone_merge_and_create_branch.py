@@ -462,6 +462,12 @@ PR_PINNED = {}
 # curator's fix offered to the author as a PR on the PR. Kept beside PR_PINNED
 # so the record says the build used someone else's version, not the author's.
 PR_PIN_SOURCE = {}
+# Glue name -> what happened to it: applied, already present, skipped or conflict.
+# Glue is the curator's own commits that join PRs (see bonsaipr_profile._normalize_glue),
+# reported apart from the PRs so nobody mistakes it for an author's code.
+GLUE_RESULTS = {}
+# PR numbers this build carries, for deciding whether a glue entry's PRs landed.
+_glue_selected = set()
 # PR number -> {state, closed_at, title, author} for PRs the curation selects that
 # are no longer open. Was a single log line, so each one was found by noticing a
 # total one lower than the profile's; merged upstream and closed unmerged mean
@@ -793,6 +799,8 @@ def write_state_snapshot(
     # upstream" (nothing lost) from "closed unmerged" (left the build).
     # None = the check could not run (unknown), [] = it ran and found none.
     new_state["removed_api_calls"] = REMOVED_API_CALLS
+    # The curator's own commits joining PRs, by name. Empty when the profile has none.
+    new_state["glue"] = {name: dict(rec) for name, rec in GLUE_RESULTS.items()}
     new_state["selected_not_open"] = {
         str(n): {"state": d["state"], "closed_at": d["closed_at"]}
         for n, d in sorted(SELECTED_NOT_OPEN.items())
@@ -815,6 +823,37 @@ def write_state_snapshot(
     )
 
 
+def apply_glue(entry, applied_numbers):
+    """Cherry-pick one glue entry onto the current branch. Returns its result record."""
+    record = {"sha": entry["sha"], "from": entry["from"], "after": entry["after"]}
+    blocked = [n for n in entry["after"] if n in _glue_selected and n not in applied_numbers]
+    if blocked:
+        record.update(status="skipped", detail=f"#{', #'.join(map(str, blocked))} did not land")
+        return record
+    parsed = bonsaipr_profile.parse_pin_source(entry["from"])
+    if not parsed:
+        record.update(status="skipped", detail=f"cannot read 'from' {entry['from']!r}")
+        return record
+    subprocess.run(["git", "fetch", parsed[0], parsed[1]], capture_output=True, text=True)
+    if subprocess.run(["git", "cat-file", "-e", f"{entry['sha']}^{{commit}}"], capture_output=True).returncode:
+        record.update(status="skipped", detail=f"{entry['sha'][:7]} is not on {entry['from']}")
+        return record
+    pick = subprocess.run(["git", "cherry-pick", "-x", entry["sha"]], capture_output=True, text=True)
+    if pick.returncode == 0:
+        record.update(status="applied", detail="")
+        return record
+    if "empty" in (pick.stdout + pick.stderr).lower():
+        # Nothing left to apply: the change is already in, usually because an
+        # author took the fix. The entry can go.
+        subprocess.run(["git", "cherry-pick", "--skip"], capture_output=True)
+        record.update(status="already present", detail="its change is already in the build")
+        return record
+    files = subprocess.run(["git", "diff", "--name-only", "--diff-filter=U"], capture_output=True, text=True).stdout.split()
+    subprocess.run(["git", "cherry-pick", "--abort"], capture_output=True)
+    record.update(status="conflict", detail=", ".join(os.path.basename(p) for p in files) or pick.stderr.strip()[-200:])
+    return record
+
+
 def apply_prs_to_branch(branch_name, prs):
     """Apply PRs to the new branch"""
     original_dir = os.getcwd()
@@ -830,7 +869,26 @@ def apply_prs_to_branch(branch_name, prs):
     PR_RIVALS.clear()
     PR_PINNED.clear()
     PR_PIN_SOURCE.clear()
+    GLUE_RESULTS.clear()
     _pr_tip_shas.clear()
+    # Each glue entry goes in right after the last of its `after` PRs in this
+    # build's order; `after` PRs this build does not carry count as the base.
+    order_index = {pr["number"]: i for i, pr in enumerate(prs)}
+    _glue_selected.clear()
+    _glue_selected.update(order_index)
+    glue_due = sorted(
+        ((max((order_index[n] for n in g["after"] if n in order_index), default=-1), g) for g in CURATION.glue),
+        key=lambda item: item[0],
+    )
+    glue_marks = {"applied": "🧩", "already present": "♻️ ", "skipped": "⚠️ ", "conflict": "❌"}
+
+    def apply_due_glue(before_index):
+        while glue_due and glue_due[0][0] < before_index:
+            _, entry = glue_due.pop(0)
+            record = apply_glue(entry, {p["number"] for p in applied})
+            GLUE_RESULTS[entry["name"]] = record
+            detail = f" ({record['detail']})" if record["detail"] else ""
+            print(f"{glue_marks[record['status']]} Glue {entry['name']!r}: {record['status']}{detail}")
 
     try:
         os.chdir(work_dir)
@@ -847,7 +905,8 @@ def apply_prs_to_branch(branch_name, prs):
         subprocess.run(["git", "checkout", "-b", branch_name], check=True)
         print(f"Created new branch: {branch_name}")
 
-        for pr in prs:
+        for pr_index, pr in enumerate(prs):
+            apply_due_glue(pr_index)
             pr_number = pr["number"]
             pr_title = pr["title"]
 
@@ -1097,6 +1156,7 @@ def apply_prs_to_branch(branch_name, prs):
                     ["git", "remote", "remove", remote_name], capture_output=True
                 )
 
+        apply_due_glue(len(prs))
         print(f"\nPR Application Summary:")
         if pinned_fallbacks:
             print(
@@ -1683,6 +1743,23 @@ def generate_report(
                 f"- Built at a validated commit (head no longer merges): "
                 f"{len(PR_PINNED)} — marked 📌 below\n\n"
             )
+
+        if GLUE_RESULTS:
+            # Glue is the curator's own code, so it is listed apart from the PRs.
+            f.write(
+                f"- Glue (the curator's own commits joining PRs): "
+                f"{sum(r['status'] == 'applied' for r in GLUE_RESULTS.values())} applied "
+                f"of {len(GLUE_RESULTS)}\n\n"
+            )
+            f.write("| Glue | After | Commit | Result |\n|------|-------|--------|--------|\n")
+            for name, rec in GLUE_RESULTS.items():
+                parsed = bonsaipr_profile.parse_pin_source(rec["from"])
+                glue_repo = rec["from"].split("#")[0].split(":")[0]
+                commit = f"[{rec['sha'][:7]}](https://github.com/{glue_repo}/commit/{rec['sha']})" if parsed else rec["sha"][:7]
+                after = ", ".join(f"#{n}" for n in rec["after"])
+                result = rec["status"] + (f": {rec['detail']}" if rec["detail"] else "")
+                f.write(f"| {name} | {after} | {commit} | {result} |\n")
+            f.write("\n")
 
         f.write(
             f"Note: PRs were merged in {merge_order} order ({order_desc}).\n"

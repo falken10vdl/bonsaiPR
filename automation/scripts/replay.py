@@ -96,6 +96,7 @@ class Plan:
         self.no_pin = set(no_pin)
         # Resolves conflicts from the curator's build branch when a PR drops (--resolve-from).
         self.resolver = resolver
+        self.glue_results = {}
 
     def candidates(self, n):
         """[(sha, how)]: the PR's head (or an override), then its pin."""
@@ -110,12 +111,48 @@ class Plan:
             out.append((self.repo.resolve(pin), "pin"))
         return out
 
+    def apply_glue(self, head, entry, landed):
+        """(new head, (status, detail)) for one glue entry, cherry-picked as stage 0 does."""
+        blocked = [n for n in entry["after"] if n in self.order and n not in landed]
+        if blocked:
+            return head, ("skipped", f"#{', #'.join(map(str, blocked))} did not land")
+        sha = self.repo.resolve(entry["sha"])
+        if not sha and (parsed := bonsaipr_profile.parse_pin_source(entry["from"])):
+            self.repo.git("fetch", "-q", parsed[0], parsed[1])
+            sha = self.repo.resolve(entry["sha"])
+        if not sha:
+            return head, ("skipped", f"{entry['sha'][:7]} is not on {entry['from']}")
+        # A cherry-pick is a three-way merge whose base is the commit's parent.
+        r = self.repo.git("merge-tree", "--write-tree", "--name-only", "--no-messages", f"--merge-base={sha}^", head, sha)
+        if r.returncode:
+            return head, ("conflict", ", ".join(os.path.basename(p) for p in r.stdout.splitlines()[1:] if p))
+        tree = r.stdout.split()[0]
+        if tree == self.repo.git("rev-parse", f"{head}^{{tree}}").stdout.strip():
+            return head, ("already present", "its change is already in the build")
+        new = self.repo.git("commit-tree", tree, "-p", head, "-m", f"glue {entry['name']}").stdout.strip()
+        return new, ("applied", "")
+
     def run(self):
         """Replay every PR. Returns (tip, results, steps): results is {pr: (status, detail)},
         steps the (pr, head after it) of every landed PR, for culprit searches."""
         head = self.base
         results, steps = {}, []
-        for n in self.order:
+        index = {n: i for i, n in enumerate(self.order)}
+        glue_due = sorted(
+            ((max((index[n] for n in g["after"] if n in index), default=-1), g) for g in self.profile.glue),
+            key=lambda item: item[0],
+        )
+        self.glue_results = {}
+
+        def apply_due(before_index, head):
+            while glue_due and glue_due[0][0] < before_index:
+                _, entry = glue_due.pop(0)
+                landed = {m for m, (st, _) in results.items() if st in ("landed", "resolved")}
+                head, self.glue_results[entry["name"]] = self.apply_glue(head, entry, landed)
+            return head
+
+        for i, n in enumerate(self.order):
+            head = apply_due(i, head)
             cands = self.candidates(n)
             if not cands:
                 results[n] = ("missing", "no head or pin in this repo")
@@ -138,6 +175,7 @@ class Plan:
                     steps.append((n, head, cands[0][0]))
                 else:
                     results[n] = ("dropped", ", ".join(os.path.basename(f) for f in files))
+        head = apply_due(len(self.order), head)
         return head, results, steps
 
     def merge_step(self, head, sha):
@@ -299,6 +337,8 @@ def main(argv=None):
     tip, results, steps = plan.run()
     if args.command == "replay":
         summarize(results)
+        for name, (status, detail) in plan.glue_results.items():
+            print(f"  glue {name}: {status}" + (f" ({detail})" if detail else ""))
         print(f"tip {tip}")
         if resolver:
             prs = [(n, sha) for n, _, sha in steps if args.divergence or results[n][0] == "resolved"]
