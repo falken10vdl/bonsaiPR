@@ -331,6 +331,18 @@ both statements, not routine.
   `VERSION` file, which every Makefile layout reads. After building, it opens
   each zip and fails the run if a manifest's version is not the one the feed
   will advertise.
+- **A second build on the same day was never offered as an update.** The add-on's
+  version was `0.9.0-alpha<YYMMDD>`, and Blender compares only versions. It also
+  skips a wheel whose name and version are already unpacked, so installing the
+  newer zip over the older one could keep the old code. Date-only is upstream's
+  choice, not an accident: "we do not support multiple daily versions"
+  (IfcOpenShell/IfcOpenShell#5228, 2024-09-09); upstream put the time only in the
+  release tag (`0e5008d21e`). `BONSAIPR_VERSION_TIME=1` adds it to the version
+  here too, off by default. Stage 1 takes it from the build branch's name, and
+  stage 2 copies each zip's manifest version into the feed, so the two cannot
+  differ. The cost: every build also reinstalls `ifcopenshell`, whose DLLs
+  Windows locks while Bonsai is loaded. Untick the add-on, restart Blender,
+  update, then tick it again.
 - **A clean merge can still ship calls to functions upstream removed.** In
   October 2026 upstream v0.9.0 replaced `util.placement.get_axis2placement` and
   `get_local_placement` with `get_placement` and deleted the old names. PRs

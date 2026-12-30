@@ -79,6 +79,9 @@ jobs:
       # from the canonical ones (e.g. "Frankenstein_"). Empty unless the repo
       # variable is set; letters, digits, '.', '_' and '-' only.
       BONSAIPR_ASSET_PREFIX: ${{ vars.BONSAIPR_ASSET_PREFIX || '' }}
+      # "1" adds the hour and minute to the add-on's version, so Blender offers
+      # every build as an update, not only the first of the day.
+      BONSAIPR_VERSION_TIME: ${{ vars.BONSAIPR_VERSION_TIME || '' }}
 
       # Fork that receives the force-pushed build branch. MUST be a fork you own
       # — the push is `--force` and will overwrite whatever is there.

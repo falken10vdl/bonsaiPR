@@ -6,6 +6,7 @@ import json
 import glob
 import re
 import time
+import zipfile
 from datetime import datetime
 from urllib.parse import quote
 from dotenv import load_dotenv
@@ -377,6 +378,25 @@ def parse_version_from_tag(tag_name):
         return None
     m = re.match(r"^v([\d.]+)-alpha\d+", tag_name)
     return m.group(1) if m else None
+
+
+def feed_version(zip_path, asset_name):
+    """The version the feed lists for a zip: the one its own manifest states.
+
+    Blender refuses an archive whose manifest differs from the feed, so the feed
+    copies it instead of working it out from the asset name. The name is the
+    fallback for a zip without a readable manifest.
+    """
+    try:
+        with zipfile.ZipFile(zip_path) as z:
+            manifest = next(n for n in z.namelist() if n.endswith("blender_manifest.toml"))
+            text = z.read(manifest).decode("utf-8")
+        if m := re.search(r'^version\s*=\s*"([^"]+)"', text, re.MULTILINE):
+            return m.group(1)
+    except (OSError, StopIteration, zipfile.BadZipFile) as e:
+        print(f"⚠️ No manifest version in {asset_name} ({e!r}); using its name")
+    m = re.search(r"bonsaiPR_py\d+-([\d.]+-alpha\d{6})", asset_name)
+    return m.group(1) if m else "unknown"
 
 
 def normalize_asset_name(original_filename, timestamp_10=None, target_version=None):
@@ -1897,24 +1917,11 @@ def upload_to_falken10vdl():
             size = os.path.getsize(local_path)
             with open(local_path, "rb") as f:
                 hashval = hashlib.sha256(f.read()).hexdigest()
-            # Extract version from filename: bonsaiPR_pyXXX-0.8.5-alpha260116-platform.zip
-            m = re.search(r"bonsaiPR_py\d+-([\d.]+-alpha\d{6})", asset_name)
-            if m:
-                version_str = m.group(1)
-            else:
-                # fallback: try to extract version up to platform
-                version_str = (
-                    asset_name.split("-")[1] if "-" in asset_name else "unknown"
-                )
-                # try to include alpha+digits if possible
-                m2 = re.search(r"bonsaiPR_py\d+-([\d.]+-alpha\d+)", asset_name)
-                if m2:
-                    version_str = m2.group(1)
             file_info[(plat, pyver)] = {
                 "filename": asset_name,
                 "size": size,
                 "hash": hashval,
-                "version": version_str,
+                "version": feed_version(local_path, asset_name),
             }
         def entry_pyver(entry):
             # python_versions (e.g. ["3.11"]) -> pyversion key (e.g. "py311")

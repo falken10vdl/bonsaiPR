@@ -64,6 +64,35 @@ def get_version_info():
     pyversion = "py311"
     return version, pyversion, current_datetime
 
+_version_stamp = None
+
+
+def get_version_stamp():
+    """The digits after "alpha" in the add-on's version, the same for the whole run.
+
+    YYMMDD by default, as upstream does: one version per day. Blender offers an
+    update, and reinstalls the wheels, only when the version differs, so a
+    second build on the same day is never offered. BONSAIPR_VERSION_TIME=1 adds
+    the hour and minute, taken from the build branch's name rather than the
+    clock so the version matches the release tag and the zip names.
+    """
+    global _version_stamp
+    if _version_stamp is None:
+        if os.getenv("BONSAIPR_VERSION_TIME", "").strip() == "1":
+            result = subprocess.run(
+                ['git', 'branch', '--show-current'], capture_output=True, text=True, cwd=SOURCE_DIR
+            )
+            branch = result.stdout.strip()
+            m = re.search(r'-alpha(\d{10})$', branch)
+            if not m:
+                raise RuntimeError(
+                    f"BONSAIPR_VERSION_TIME=1 needs a build branch ending in -alphaYYMMDDHHMM, not {branch!r}"
+                )
+            _version_stamp = m.group(1)
+        else:
+            _version_stamp = datetime.now().strftime('%y%m%d')
+    return _version_stamp
+
 def log_message(message, level="INFO"):
     """Log messages with timestamp"""
     timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
@@ -540,15 +569,16 @@ def set_build_version():
 
 
 def check_zip_versions():
-    """True when every built zip's manifest version is the one stage 2 will advertise.
+    """True when every built zip's manifest says exactly this build's version.
 
-    The feed lists each archive as <version>-alpha<YYMMDD>; Blender rejects an
-    archive whose manifest says anything else. Reading the zips themselves is
-    the only check that sees what users will actually get.
+    Stage 2 copies the manifest's version into the feed, and the release is
+    named after the same build. Reading the zips themselves is the only check
+    that sees what users will actually get.
     """
     import zipfile
 
     build_version, _, _ = get_version_info()
+    expected = f"{build_version}-alpha{get_version_stamp()}"
     dist_dir = os.path.join(BUILD_BASE_DIR, "src", "bonsaiPR", "dist")
     zips = sorted(glob.glob(os.path.join(dist_dir, "*.zip")))
     ok = True
@@ -563,15 +593,14 @@ def check_zip_versions():
             continue
         m = re.search(r'^version\s*=\s*"([^"]+)"', text, re.MULTILINE)
         found = m.group(1) if m else None
-        if not found or not found.startswith(f"{build_version}-alpha"):
+        if found != expected:
             log_message(
-                f"{os.path.basename(path)} says version {found!r}, but the release and feed will "
-                f"say {build_version}-alpha...; Blender would refuse to install it",
+                f"{os.path.basename(path)} says version {found!r}, but this build is {expected}",
                 "ERROR",
             )
             ok = False
     if zips and ok:
-        log_message(f"All {len(zips)} zip manifests say {build_version}-alpha...")
+        log_message(f"All {len(zips)} zip manifests say {expected}")
     return ok
 
 
@@ -699,10 +728,8 @@ def build_addons(target_platforms=None):
     ]
 
     # Lock in the build date NOW so all make invocations (even those crossing
-    # midnight) stamp the same VERSION_DATE into blender_manifest.toml, keeping
-    # it consistent with the date portion that update_index_json extracts from
-    # the asset filename's 10-digit timestamp (first 6 digits = YYMMDD).
-    build_version_date = datetime.now().strftime('%y%m%d')
+    # midnight) stamp the same VERSION_DATE into blender_manifest.toml.
+    build_version_date = get_version_stamp()
     log_message(f"Locked build VERSION_DATE to: {build_version_date}")
     build_version, _, _ = get_version_info()
     log_message(f"Locked build VERSION to: {build_version}")
@@ -1063,7 +1090,7 @@ def main():
         set_build_version()
         build_ok = build_addons(target_platforms)
         if build_ok and not check_zip_versions():
-            log_message("Refusing to publish zips whose version the feed would contradict", "ERROR")
+            log_message("Refusing to publish zips with the wrong version", "ERROR")
             build_ok = False
         if build_ok and not check_import_time_bim_access():
             log_message("Refusing to publish a Bonsai that would fail to register", "ERROR")
