@@ -59,6 +59,21 @@ def _find_block(lines, block, start=0):
     return hits
 
 
+def _sides(hunk):
+    """The two sides of a conflict hunk's body (between its markers), dropping any base section."""
+    ours, theirs, part = [], [], "ours"
+    for line in hunk:
+        if line.startswith("|||||||"):
+            part = "base"
+        elif line.startswith("======="):
+            part = "theirs"
+        elif part == "ours":
+            ours.append(line)
+        elif part == "theirs":
+            theirs.append(line)
+    return ours, theirs
+
+
 def resolve_text(text, branch_text, min_context=3, max_context=12):
     """Resolve every conflict hunk in `text` from `branch_text`.
 
@@ -86,6 +101,17 @@ def resolve_text(text, branch_text, min_context=3, max_context=12):
                     break
             if len(cands) <= 1:
                 break
+        if len(cands) != 1:
+            # No unique context: if exactly one side appears verbatim in the branch,
+            # the curator took that side. #10681 against #8242 needed this - the hunk
+            # moved, but the branch carries #8242's block unchanged.
+            sides = []
+            for side in _sides(lines[i + 1:end]):
+                body = [l for l in side if l.strip()]
+                if body and _find_block(blines, body):
+                    sides.append(side)
+            if len(sides) == 1:
+                cands = [sides[0]]
         if len(cands) == 1:
             results.append("found")
             out.extend(cands[0])
